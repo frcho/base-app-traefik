@@ -30,8 +30,3 @@ http:
     #     traefik-plugin-blockuseragent:
     #       Regex:
     #         - "ClaudeBot"
-    # traefik-block-ua:
-    #   plugin:
-    #     traefik-block-ua:
-    #       userAgents:
-    #         - PostmanRuntime

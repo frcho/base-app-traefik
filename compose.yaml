@@ -1,7 +1,7 @@
 services:
 
   traefik:
-    image: traefik:v2.11.41
+    image: traefik:v3.8.3
     container_name: ${PROJECT_NAME}
     hostname: ${PROJECT_NAME}
     restart: unless-stopped
@@ -10,29 +10,30 @@ services:
     ports:
         - "80:80"
         - "443:443"
-        - "8080:8080"
     volumes:
       - /etc/localtime:/etc/localtime:ro
-      - /etc/timezone:/etc/timezone:ro
       - ./${ENVIRONMENT}/traefik.yaml:/etc/traefik/traefik.yaml:ro
       - ./${ENVIRONMENT}/acme:/etc/traefik/acme
       - ./${ENVIRONMENT}/conf.d/:/etc/traefik/conf.d/
     environment:
-      - AWS_EC2_METADATA_DISABLED=false
-        #- AWS_EC2_METADATA_SERVICE_ENDPOINT=http://169.254.169.254
-        #- AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE=IPv4
-      - AWS_REGION=us-east-1
-      - AWS_ASSUME_ROLE_ARN=arn:aws:iam::123456789123:role/tools-prod-core-traefik-dns-manager-role
-      # Opcional pero muy útil si hay muchas zonas:
-      - AWS_HOSTED_ZONE_ID=<ROUTE_53_ZONE_ID>
+      - AWS_EC2_METADATA_DISABLED=${AWS_EC2_METADATA_DISABLED:-false}
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - AWS_ASSUME_ROLE_ARN=${AWS_ASSUME_ROLE_ARN:-}
+      - AWS_HOSTED_ZONE_ID=${AWS_HOSTED_ZONE_ID:-}
     labels:
-        - "traefik.enable=true"
-        - "traefik.http.routers.${PROJECT_NAME}.rule=Host(`${DOMAIN_NAME}`)"
+        - "traefik.enable=${TRAEFIK_DASHBOARD_ENABLED:-false}"
+        - "traefik.http.routers.${PROJECT_NAME}.rule=Host(`${DASHBOARD_DOMAIN:-${DOMAIN_NAME}}`)"
         - "traefik.http.routers.${PROJECT_NAME}.entrypoints=${TRAEFIK_ENTRYPOINTS:-http}"
         - "traefik.http.routers.${PROJECT_NAME}.tls=${TRAEFIK_TLS:-false}"
         - "traefik.http.routers.${PROJECT_NAME}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-}"
-        - "traefik.http.routers.${PROJECT_NAME}.middlewares=${TRAEFIK_MIDDLEWARES:-}"
-        - "traefik.http.services.${PROJECT_NAME}.loadbalancer.server.port=8080"
+        - "traefik.http.routers.${PROJECT_NAME}.middlewares=${TRAEFIK_DASHBOARD_MIDDLEWARES:-${TRAEFIK_MIDDLEWARES:-}}"
+        - "traefik.http.routers.${PROJECT_NAME}.service=api@internal"
+        - "traefik.docker.network=app"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - app
       - internal
@@ -45,13 +46,16 @@ services:
           memory: 128M
 
   dockerproxy:
-    image: tecnativa/docker-socket-proxy
+    image: lscr.io/linuxserver/socket-proxy:latest
     container_name: ${PROJECT_NAME}-dockerproxy
     restart: unless-stopped
     environment:
       CONTAINERS: 1
       INFO: 1
       NETWORKS: 1
+      EVENTS: 1
+      PING: 1
+      POST: 0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
@@ -93,33 +97,6 @@ services:
       - "traefik.http.services.${PROJECT_NAME}-portainer.loadbalancer.server.port=9000"
       - "traefik.docker.network=app"
 
-  mailhog:
-    image: mailhog/mailhog:latest
-    container_name: ${PROJECT_NAME}-mailhog
-    restart: unless-stopped
-    volumes:
-      - ./.docker/mailhog/maildir:/maildir
-    networks:
-      - internal
-      - app
-    deploy:
-      resources:
-        limits:
-          cpus: '0.10'
-          memory: 128M
-        reservations:
-          memory: 64M
-    profiles:
-      - mail
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.${PROJECT_NAME}-mailhog.rule=Host(`mail.${DOMAIN_NAME}`)"
-      - "traefik.http.routers.${PROJECT_NAME}-mailhog.entrypoints=${TRAEFIK_ENTRYPOINTS:-http}"
-      - "traefik.http.routers.${PROJECT_NAME}-mailhog.tls=${TRAEFIK_TLS:-false}"
-      - "traefik.http.routers.${PROJECT_NAME}-mailhog.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-}"
-      - "traefik.http.routers.${PROJECT_NAME}-mailhog.middlewares=${TRAEFIK_MIDDLEWARES:-}"
-      - "traefik.http.services.${PROJECT_NAME}-mailhog.loadbalancer.server.port=8025"
-      - "traefik.docker.network=app"
   mailpit:
     image: axllent/mailpit:v1.29
     container_name: ${PROJECT_NAME}-mailpit

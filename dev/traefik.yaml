@@ -3,7 +3,7 @@ global:
 
 api:
   dashboard: true
-  insecure: true
+  insecure: false
 
 entryPoints:
   http:
@@ -19,8 +19,6 @@ entryPoints:
     #   middlewares:
     #     - traefik-plugin-fail2ban@file
     #     - traefik-plugin-blockuseragent@file
-  traefik:
-    address: ":8080"
 
 metrics:
   prometheus: {}
@@ -50,7 +48,7 @@ providers:
   docker:
     # endpoint: "unix:///var/run/docker.sock"
     endpoint: "tcp://dockerproxy:2375"
-    network: "traefik"
+    network: "app"
     exposedbydefault: false
     watch: true
 
@@ -66,6 +64,3 @@ experimental:
     traefik-plugin-blockuseragent:
       moduleName: "github.com/agence-gaya/traefik-plugin-blockuseragent"
       version: "v0.1.7"
-#     traefik-block-ua:
-#       moduleName: "github.com/kucjac/traefik-block-ua"
-#       version: "v0.1.0"

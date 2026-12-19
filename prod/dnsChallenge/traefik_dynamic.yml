@@ -1,20 +1,15 @@
 http:
   routers:
     acme-catchall:
-      rule: "HostRegexp(`{subdomain:[a-z0-9-]+}.domain.com`)"
+      rule: "HostRegexp(`^[a-z0-9-]+\\.__DOMAIN_REGEX__$`)"
       entryPoints:
         - https
-      service: acme-service
+      service: noop@internal
       priority: 1
       tls:
         certResolver: dnsresolver
         domains:
-          - main: "*.domain.com"
+          - main: "*.__DOMAIN_NAME__"
             sans:
-              - domain.com
-          - main: "*.app.domain.com"
-  services:
-    acme-service:
-      loadBalancer:
-        servers:
-          - url: "http://127.0.0.1:65535"
+              - __DOMAIN_NAME__
+          - main: "*.app.__DOMAIN_NAME__"

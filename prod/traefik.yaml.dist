@@ -2,32 +2,36 @@ global:
   sendAnonymousUsage: false
 
 api:
-  dashboard: true
-  insecure: true
+  dashboard: __TRAEFIK_DASHBOARD__
+  insecure: false
 
 entryPoints:
   http:
     address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: https
+          scheme: https
+          permanent: true
   https:
     address: ":443"
-  traefik:
-    address: ":8080"
 
 ping:
   entryPoint: "http"
 
-metrics:
-  prometheus: {}
+# __METRICS_START__
+# metrics:
+#   prometheus: {}
+# __METRICS_END__
 
-# static configuration
+# Static configuration (logs a stdout para rotación automática de Docker)
 log:
-  level: DEBUG
-  filePath: /tmp/traefik.log
+  level: __LOG_LEVEL__
   format: common
 
 # Limiting the Logs to Specific Fields
 accessLog:
-  filePath: /tmp/access.log
   format: json
   fields:
     defaultMode: keep
@@ -43,49 +47,31 @@ accessLog:
 certificatesResolvers:
   leresolver:
     acme:
-      email: [EMAIL_ADDRESS]
+      email: __ACME_EMAIL__
       storage: "/etc/traefik/acme/acme.json"
-      #If you uncommented the 'caserver' line,
-      #you will get an SSL error, but if you display the certificate
-      #and see it was emitted by Fake LE Intermediate X1 then it means
-      #all is good.
-      #(It is the staging environment intermediate certificate used by let's encrypt).
-      #You can now safely comment the acme.caserver line, remove the letsencrypt/acme.json
-      #file and restart Traefik to issue a valid certificate.
-      #***
-      #caServer: https://acme-staging-v02.api.letsencrypt.org/directory
-      #***
       httpChallenge:
         entryPoint: http
+  # __DNS_RESOLVER_START__
   # dnsresolver:
   #   acme:
-  #     email: [EMAIL_ADDRESS]
+  #     email: __ACME_EMAIL__
   #     storage: "/etc/traefik/acme/acme-dns.json"
   #     caServer: "https://acme-v02.api.letsencrypt.org/directory"
   #     dnsChallenge:
   #       provider: route53
   #       delayBeforeCheck: 30
-  #       #disablepropagationcheck: true
   #       resolvers:
   #         - 1.1.1.1:53
   #         - 8.8.8.8:53
+  # __DNS_RESOLVER_END__
 
 providers:
   docker:
     endpoint: "tcp://dockerproxy:2375"
-    network: "traefik"
+    network: "app"
     exposedbydefault: false
     watch: true
 
   file:
     directory: /etc/traefik/conf.d/
     watch: true
-
-experimental:
-  plugins:
-    traefik-plugin-fail2ban:
-      moduleName: "github.com/juitde/traefik-plugin-fail2ban"
-      version: "v0.2.0"
-    traefik-plugin-blockuseragent:
-      moduleName: "github.com/agence-gaya/traefik-plugin-blockuseragent"
-      version: "v0.1.7"      

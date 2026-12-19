@@ -1,0 +1,35 @@
+http:
+  middlewares:
+    rate-limit:
+      rateLimit:
+        average: 30
+        burst: 40
+        period: 1s
+
+    rate-limit-strict:
+      rateLimit:
+        average: 10
+        burst: 15
+        period: 1s
+
+    security-headers:
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: "strict-origin-when-cross-origin"
+        permissionsPolicy: "geolocation=(), microphone=(), camera=()"
+        customResponseHeaders:
+          Server: ""
+          X-Powered-By: ""
+
+    compress:
+      compress: {}
+
+    core-security:
+      chain:
+        middlewares:
+          - security-headers
+          - rate-limit
+          - compress
