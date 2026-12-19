@@ -5,7 +5,7 @@ Este proyecto proporciona una infraestructura base utilizando Traefik v3 como pr
 ## 🚀 Inicio Rápido
 
 ### Requisitos Previos
-1. Tener Docker y Docker Compose (V2) instalados.
+1. Tener Docker, Docker Compose (V2) y `make` instalados (si falta `make`, `./setup.sh` ofrece instalarlo según el SO).
 2. Crear la red externa para la comunicación entre contenedores:
    ```bash
    docker network create app

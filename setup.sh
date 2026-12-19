@@ -44,6 +44,34 @@ ask_yes_no() {
   esac
 }
 
+ensure_make() {
+  if command -v make >/dev/null 2>&1; then
+    return 0
+  fi
+  warn "'make' no está instalado en este servidor."
+  if [ "$DRY_RUN" = "1" ]; then
+    info "[DRY-RUN] Sugeriría instalar 'make' según el SO."
+    return 0
+  fi
+  if ask_yes_no "¿Deseas instalar 'make' ahora?" "y"; then
+    local sudo_cmd=""
+    [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 && sudo_cmd="sudo"
+    if command -v dnf >/dev/null 2>&1; then
+      $sudo_cmd dnf install -y make
+    elif command -v yum >/dev/null 2>&1; then
+      $sudo_cmd yum install -y make
+    elif command -v apt-get >/dev/null 2>&1; then
+      $sudo_cmd apt-get update && $sudo_cmd apt-get install -y make
+    elif command -v apk >/dev/null 2>&1; then
+      $sudo_cmd apk add --no-cache make
+    else
+      warn "No se detectó dnf/yum/apt-get/apk. Instala 'make' manualmente."
+      return 0
+    fi
+    ok "'make' instalado."
+  fi
+}
+
 generate_htpasswd_hash() {
   local user="$1"
   local pass="$2"
@@ -65,6 +93,8 @@ if [ "$DRY_RUN" = "1" ]; then
   warn "Modo --dry-run activo: no se escribirá ni modificará ningún archivo."
 fi
 echo ""
+
+ensure_make
 
 if [ -f .env ] && [ "$DRY_RUN" != "1" ]; then
   warn "Ya existe un archivo .env en $SCRIPT_DIR."
