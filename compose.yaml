@@ -46,7 +46,7 @@ services:
           memory: 128M
 
   dockerproxy:
-    image: lscr.io/linuxserver/socket-proxy:latest
+    image: lscr.io/linuxserver/socket-proxy:3.4.9
     container_name: ${PROJECT_NAME}-dockerproxy
     restart: unless-stopped
     environment:
