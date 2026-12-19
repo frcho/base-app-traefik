@@ -86,11 +86,7 @@ PROJECT_NAME=$(ask_default "Nombre del proyecto/contenedor (PROJECT_NAME)" "trae
 if [ "$ENVIRONMENT" = "dev" ]; then
   DOMAIN_NAME=$(ask_default "Dominio base (DOMAIN_NAME)" "traefik.localhost")
 else
-  DOMAIN_NAME=$(ask_default "Dominio base (DOMAIN_NAME, ej: midominio.com)" "")
-  while [ -z "$DOMAIN_NAME" ]; do
-    warn "El dominio es obligatorio en prod."
-    DOMAIN_NAME=$(ask_default "Dominio base (DOMAIN_NAME)" "")
-  done
+  DOMAIN_NAME=$(ask_default "Dominio base (DOMAIN_NAME, opcional si solo usas Traefik)" "")
 fi
 
 # 2. TLS / Seguridad
@@ -124,6 +120,10 @@ if [ "$ENVIRONMENT" = "prod" ]; then
   if [ "$ACME_CHOICE" = "2" ]; then
     ACME_MODE="dns"
     TRAEFIK_CERT_RESOLVER="dnsresolver"
+    while [ -z "$DOMAIN_NAME" ]; do
+      warn "DOMAIN_NAME es obligatorio para el certificado wildcard en dnsChallenge."
+      DOMAIN_NAME=$(ask_default "Dominio base (DOMAIN_NAME, ej: midominio.com)" "")
+    done
     AWS_REGION=$(ask_default "AWS_REGION para Route53" "us-east-1")
     AWS_ASSUME_ROLE_ARN=$(ask_default "AWS_ASSUME_ROLE_ARN (opcional, Enter si usa rol de instancia)" "")
     AWS_HOSTED_ZONE_ID=$(ask_default "AWS_HOSTED_ZONE_ID (opcional)" "")
@@ -147,7 +147,12 @@ if [ "$ENVIRONMENT" = "dev" ]; then
 else
   if ask_yes_no "¿Activar Traefik Dashboard en prod (protegido con BasicAuth + HTTPS)?" "n"; then
     TRAEFIK_DASHBOARD_ENABLED="true"
-    DASHBOARD_DOMAIN=$(ask_default "Dominio para el Dashboard" "traefik.${DOMAIN_NAME}")
+    DEFAULT_DASH_DOMAIN="${DOMAIN_NAME:+traefik.${DOMAIN_NAME}}"
+    DASHBOARD_DOMAIN=$(ask_default "Dominio para el Dashboard (ej: traefik.midominio.com)" "$DEFAULT_DASH_DOMAIN")
+    while [ -z "$DASHBOARD_DOMAIN" ]; do
+      warn "El dominio del Dashboard es obligatorio."
+      DASHBOARD_DOMAIN=$(ask_default "Dominio para el Dashboard" "")
+    done
     DASH_USER=$(ask_default "Usuario BasicAuth para Dashboard" "admin")
     read -r -s -p "Contraseña BasicAuth para Dashboard: " DASH_PASS
     echo ""
@@ -190,6 +195,9 @@ GRAFANA_ADMIN_PASSWORD="admin"
 if ask_yes_no "¿Activar monitoreo/métricas (Prometheus, Grafana, Loki, Tempo, Alloy)?" "n"; then
   PROFILES+=("monitoring")
   ENABLE_MONITORING="true"
+  if [ "$ENVIRONMENT" = "prod" ] && [ -z "$DOMAIN_NAME" ]; then
+    DOMAIN_NAME=$(ask_default "Dominio base para Grafana/Prometheus (ej: midominio.com)" "")
+  fi
   GRAFANA_ADMIN_USER=$(ask_default "Usuario admin de Grafana" "admin")
   read -r -s -p "Contraseña admin de Grafana [admin]: " GRAF_PASS_INPUT
   echo ""
@@ -198,6 +206,9 @@ fi
 
 if ask_yes_no "¿Activar Portainer (profile tools)?" "n"; then
   PROFILES+=("tools")
+  if [ "$ENVIRONMENT" = "prod" ] && [ -z "$DOMAIN_NAME" ]; then
+    DOMAIN_NAME=$(ask_default "Dominio base para Portainer (ej: midominio.com)" "")
+  fi
 fi
 
 if [ "$ENVIRONMENT" = "dev" ]; then
