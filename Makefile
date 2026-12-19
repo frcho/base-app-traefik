@@ -7,7 +7,7 @@ help:
 	@echo "Uso: make <target>"
 	@echo ""
 	@echo "Targets disponibles:"
-	@echo "  setup     Ejecuta el asistente interactivo de configuración (./setup.sh)"
+	@echo "  setup     Ejecuta el asistente interactivo de configuración (./setup.sh; soporta DRY_RUN=1)"
 	@echo "  up        Configura (si falta .env/traefik.yaml), crea red 'app' y levanta el stack"
 	@echo "  down      Detiene y remueve los contenedores del stack"
 	@echo "  restart   Reinicia el stack (down + up)"
@@ -17,7 +17,7 @@ help:
 	@echo "  validate  Valida la sintaxis de compose.yaml"
 
 setup:
-	@./setup.sh
+	@./setup.sh $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
 
 up:
 	@set -euo pipefail; \

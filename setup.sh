@@ -4,6 +4,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+DRY_RUN="${DRY_RUN:-0}"
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=1 ;;
+  esac
+done
+
 C_CYAN='\033[0;36m'
 C_GREEN='\033[0;32m'
 C_YELLOW='\033[1;33m'
@@ -54,9 +61,12 @@ generate_htpasswd_hash() {
 
 echo ""
 info "Configuración inicial de base-app-traefik"
+if [ "$DRY_RUN" = "1" ]; then
+  warn "Modo --dry-run activo: no se escribirá ni modificará ningún archivo."
+fi
 echo ""
 
-if [ -f .env ]; then
+if [ -f .env ] && [ "$DRY_RUN" != "1" ]; then
   warn "Ya existe un archivo .env en $SCRIPT_DIR."
   if ! ask_yes_no "¿Deseas reconfigurarlo (se sobrescribirá .env)?" "n"; then
     info "Conservando configuración actual."
@@ -148,8 +158,11 @@ else
     done
 
     HTPASSWD_LINE=$(generate_htpasswd_hash "$DASH_USER" "$DASH_PASS")
-    mkdir -p prod/conf.d
-    cat > prod/conf.d/dashboard-auth.yaml <<EOF
+    if [ "$DRY_RUN" = "1" ]; then
+      info "[DRY-RUN] Generaría prod/conf.d/dashboard-auth.yaml para usuario '${DASH_USER}' (chmod 600)"
+    else
+      mkdir -p prod/conf.d
+      cat > prod/conf.d/dashboard-auth.yaml <<EOF
 http:
   middlewares:
     dashboard-auth:
@@ -157,11 +170,12 @@ http:
         users:
           - "${HTPASSWD_LINE}"
 EOF
-    chmod 600 prod/conf.d/dashboard-auth.yaml
+      chmod 600 prod/conf.d/dashboard-auth.yaml
+      ok "Middleware BasicAuth generado en prod/conf.d/dashboard-auth.yaml"
+    fi
     TRAEFIK_DASHBOARD_MIDDLEWARES="dashboard-auth@file,redirect-to-https@file"
-    ok "Middleware BasicAuth generado en prod/conf.d/dashboard-auth.yaml"
   else
-    rm -f prod/conf.d/dashboard-auth.yaml
+    [ "$DRY_RUN" = "1" ] || rm -f prod/conf.d/dashboard-auth.yaml
   fi
 fi
 
@@ -194,7 +208,40 @@ fi
 
 COMPOSE_PROFILES=$(IFS=,; echo "${PROFILES[*]}")
 
-# 5. Escribir .env
+# 5. Escribir .env (o mostrar resumen en --dry-run)
+if [ "$DRY_RUN" = "1" ]; then
+  echo ""
+  info "[DRY-RUN] Resumen de .env que se generaría:"
+  cat <<EOF
+  PROJECT_NAME=${PROJECT_NAME}
+  DOMAIN_NAME=${DOMAIN_NAME}
+  ENVIRONMENT=${ENVIRONMENT}
+  COMPOSE_PROFILES=${COMPOSE_PROFILES}
+  TRAEFIK_ENTRYPOINTS=${TRAEFIK_ENTRYPOINTS}
+  TRAEFIK_TLS=${TRAEFIK_TLS}
+  TRAEFIK_CERT_RESOLVER=${TRAEFIK_CERT_RESOLVER}
+  TRAEFIK_MIDDLEWARES=${TRAEFIK_MIDDLEWARES}
+  TRAEFIK_DASHBOARD_ENABLED=${TRAEFIK_DASHBOARD_ENABLED}
+  DASHBOARD_DOMAIN=${DASHBOARD_DOMAIN}
+  TRAEFIK_DASHBOARD_MIDDLEWARES=${TRAEFIK_DASHBOARD_MIDDLEWARES}
+  AWS_REGION=${AWS_REGION}
+  AWS_ASSUME_ROLE_ARN=${AWS_ASSUME_ROLE_ARN}
+  AWS_HOSTED_ZONE_ID=${AWS_HOSTED_ZONE_ID}
+  GRAFANA_ADMIN_USER=${GRAFANA_ADMIN_USER}
+  GRAFANA_ADMIN_PASSWORD=***
+EOF
+  if [ "$ENVIRONMENT" = "prod" ]; then
+    info "[DRY-RUN] Generaría prod/traefik.yaml (log.level=${LOG_LEVEL}, email=${ACME_EMAIL}, acme=${ACME_MODE}, metrics=${ENABLE_MONITORING})"
+    info "[DRY-RUN] Crearía prod/acme/acme.json (chmod 600)"
+    if [ "$ACME_MODE" = "dns" ]; then
+      info "[DRY-RUN] Generaría prod/conf.d/dns-wildcard.yaml para *.${DOMAIN_NAME} y prod/acme/acme-dns.json (chmod 600)"
+    fi
+  fi
+  echo ""
+  ok "[DRY-RUN] Simulación completada. No se modificó ningún archivo."
+  exit 0
+fi
+
 cat > .env <<EOF
 PROJECT_NAME=${PROJECT_NAME}
 DOMAIN_NAME=${DOMAIN_NAME}
@@ -259,4 +306,4 @@ if [ "$ENVIRONMENT" = "prod" ]; then
 fi
 
 echo ""
-ok "Configuración completada. Puedes iniciar con: ./build-run.sh"
+ok "Configuración completada. Puedes iniciar con: make up"
