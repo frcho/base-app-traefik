@@ -1,6 +1,6 @@
 # Base App Traefik & Observability Stack
 
-Este proyecto proporciona una infraestructura base utilizando Traefik v2 como proxy inverso, junto con un stack completo de observabilidad (Prometheus, Grafana, Loki, Tempo) y herramientas de gestión.
+Este proyecto proporciona una infraestructura base utilizando Traefik v3 como proxy inverso, junto con un stack completo de observabilidad (Prometheus, Grafana, Loki, Tempo) y herramientas de gestión.
 
 ## 🚀 Inicio Rápido
 
@@ -12,10 +12,12 @@ Este proyecto proporciona una infraestructura base utilizando Traefik v2 como pr
    ```
 3. Configurar el archivo `.env` basándose en `env.dist`.
 
-### Gestión con Scripts
-El proyecto incluye scripts para facilitar la gestión:
-* **Iniciar:** `./build-run.sh` (Levanta el stack configurado en el `.env`).
-* **Detener:** `./build-stop.sh` (Apaga todos los contenedores).
+### Gestión con Makefile
+El proyecto incluye un `Makefile` para facilitar la gestión:
+* **Configurar (interactivo):** `make setup` (o `./setup.sh`). Pregunta entorno, dominio, TLS/ACME, Dashboard con BasicAuth y profiles opcionales; genera `.env`, `prod/traefik.yaml` y `acme.json`.
+* **Iniciar:** `make up`. Si falta `.env` o `prod/traefik.yaml`, lanza `./setup.sh` automáticamente, crea la red `app` y levanta el stack.
+* **Detener:** `make down`.
+* **Otros:** `make status`, `make logs`, `make validate`, `make restart`.
 
 ---
 
@@ -85,7 +87,7 @@ sudo chmod +x /usr/local/bin/ctop
 ## 🔗 Acceso a Servicios
 
 URLs por defecto (usando `traefik.localhost`):
-* **Traefik Dashboard:** `http://traefik.localhost:8080`
+* **Traefik Dashboard:** `http://traefik.localhost`
 * **Grafana:** `http://grafana.traefik.localhost`
 * **Prometheus:** `http://prometheus.traefik.localhost`
 * **Portainer:** `http://portainer.traefik.localhost`

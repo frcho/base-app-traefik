@@ -5,3 +5,6 @@ debug
 .docker/mailpit
 prod/traefik.yaml
 prod/acme.json
+prod/acme/*.json
+prod/conf.d/dashboard-auth.yaml
+prod/conf.d/dns-wildcard.yaml
