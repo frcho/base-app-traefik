@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /usr/bin/env bash
 
-.PHONY: help setup up down restart logs status shell validate
+.PHONY: help setup up down restart logs status shell validate dashboard-local dashboard-restore
 
 help:
 	@echo "Uso: make <target>"
@@ -13,8 +13,10 @@ help:
 	@echo "  restart   Reinicia el stack (down + up)"
 	@echo "  logs      Muestra los logs en tiempo real"
 	@echo "  status    Muestra el estado de los contenedores"
-	@echo "  shell     Abre una shell en el contenedor (SERVICE=traefik por defecto)"
-	@echo "  validate  Valida la sintaxis de compose.yaml"
+	@echo "  shell             Abre una shell en el contenedor (SERVICE=traefik por defecto)"
+	@echo "  dashboard-local   Habilita temporalmente el dashboard en 127.0.0.1:8080 para túnel SSM y restaura al salir"
+	@echo "  dashboard-restore Restaura manualmente la configuración si dashboard-local quedó abierto"
+	@echo "  validate          Valida la sintaxis de compose.yaml"
 
 setup:
 	@./setup.sh $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
@@ -55,6 +57,12 @@ status:
 SERVICE ?= traefik
 shell:
 	@docker compose exec $(SERVICE) sh
+
+dashboard-local:
+	@./dashboard-local.sh
+
+dashboard-restore:
+	@./dashboard-local.sh --restore
 
 validate:
 	@docker compose config --quiet
